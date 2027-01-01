@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JONALINE Secure Login</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(160deg,#12002e,#3b0066,#0077ff);color:white;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+.card{background:rgba(255,255,255,.12);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.25);border-radius:28px;padding:28px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+h1{text-align:center;margin:0;font-size:38px;letter-spacing:3px}
+p{text-align:center;opacity:.9}
+input{width:100%;padding:15px;margin:8px 0;border:0;border-radius:14px;font-size:16px;box-sizing:border-box}
+button{width:100%;padding:15px;margin:8px 0;border:0;border-radius:14px;font-size:17px;font-weight:bold;background:#00e5a0;color:#06281c}
+button.secondary{background:white;color:#2b0066}
+#msg{white-space:pre-wrap;word-break:break-word;background:rgba(0,0,0,.35);padding:14px;border-radius:14px;display:none}
+</style></head><body>
+<div class="card">
+<h1>JONALINE</h1>
+<p>🔐 End-to-end encrypted account</p>
+<input id="username" placeholder="Username (new accounts)">
+<input id="email" type="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password">
+<button onclick="signUp()">Create Secure Account</button>
+<button class="secondary" onclick="logIn()">Log In & Recover Keys</button>
+<div id="msg"></div>
+</div>
+<script>
+const sb = supabase.createClient(
+"https://hwtgkgebrysbkbdcxfze.supabase.co",
+"sb_publishable_ypFtouBVKORogH3nokoLqQ__XUWetvz"
+);
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+function show(t){ const m=document.getElementById("msg"); m.style.display="block"; m.textContent=t; }
+
+async function deriveKey(secret, salt){
+  const base = await crypto.subtle.importKey("raw", enc.encode(secret), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    {name:"PBKDF2", salt, iterations:600000, hash:"SHA-256"},
+    base, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+}
+async function wrapPrivate(privateKey, secret){
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(secret, salt);
+  const raw = await crypto.subtle.exportKey("pkcs8", privateKey);
+  const cipher = await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, raw);
+  return { salt:b64(salt), wrapped:b64(iv)+"."+b64(cipher) };
+}
+async function unwrapPrivate(data, secret){
+  const [iv, cipher] = data.wrapped.split(".");
+  const key = await deriveKey(secret, unb64(data.salt));
+  const raw = await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64(iv)}, key, unb64(cipher));
+  return crypto.subtle.importKey("pkcs8", raw, {name:"ECDH", namedCurve:"P-256"}, true, ["deriveKey","deriveBits"]);
+}
+function makeRecoveryCode(){
+  const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let out="JONA";
+  const r=crypto.getRandomValues(new Uint8Array(16));
+  r.forEach((n,i)=>{ if(i%4===0) out+="-"; out+=chars[n%chars.length]; });
+  return out;
+}
+
+async function signUp(){
+  try{
+    show("Creating your encryption keys...");
+    const username=usernameEl.value.trim(), email=emailEl.value.trim(), password=passwordEl.value;
+    if(!username||!email||password.length<8) return show("Enter username, email, and password of 8+ characters.");
+    let {data,error}=await sb.auth.signUp({email,password});
+    if(error) throw error;
+    let user=data.user;
+    if(!data.session){
+      const r=await sb.auth.signInWithPassword({email,password});
+      if(r.error) throw r.error; user=r.data.user;
+    }
+    const pair=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveKey","deriveBits"]);
+    const publicJwk=await crypto.subtle.exportKey("jwk",pair.publicKey);
+    const recovery=makeRecoveryCode();
+    const byPassword=await wrapPrivate(pair.privateKey,password);
+    const byRecovery=await wrapPrivate(pair.privateKey,recovery);
+    let r1=await sb.from("profiles").insert({id:user.id,username,public_key:JSON.stringify(publicJwk)});
+    if(r1.error) throw r1.error;
+    let r2=await sb.from("key_backups").insert({
+      user_id:user.id, salt:byPassword.salt, wrapped_private_key:byPassword.wrapped,
+      recovery_salt:byRecovery.salt, recovery_wrapped_private_key:byRecovery.wrapped});
+    if(r2.error) throw r2.error;
+    show("✅ Account created, "+username+"!\n\nSAVE YOUR RECOVERY CODE:\n\n"+recovery+"\n\nScreenshot it and keep it secret. You need it if you forget your password.");
+  }catch(e){ show("❌ "+e.message); }
+}
+
+async function logIn(){
+  try{
+    show("Logging in and unlocking your keys...");
+    const email=emailEl.value.trim(), password=passwordEl.value;
+    const {data,error}=await sb.auth.signInWithPassword({email,password});
+    if(error) throw error;
+    const {data:backup,error:e2}=await sb.from("key_backups").select("*").eq("user_id",data.user.id).single();
+    if(e2) throw e2;
+    await unwrapPrivate({salt:backup.salt,wrapped:backup.wrapped_private_key},password);
+    const {data:profile}=await sb.from("profiles").select("username").eq("id",data.user.id).single();
+    show("✅ Welcome back, "+(profile?profile.username:"")+"!\nYour encryption keys were recovered successfully 🔐");
+  }catch(e){ show("❌ "+e.message); }
+}
+const usernameEl=document.getElementById("username");
+const emailEl=document.getElementById("email");
+const passwordEl=document.getElementById("password");
+</script></body></html>
