@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JONALINE Chat</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{margin:0;font-family:Arial;background:linear-gradient(160deg,#12002e,#3b0066,#0077ff);color:white;min-height:100vh;padding:16px;box-sizing:border-box}
+.card{background:rgba(255,255,255,.12);border-radius:24px;padding:20px;max-width:520px;margin:auto}
+h1{text-align:center;letter-spacing:3px}
+input{width:100%;padding:14px;margin:7px 0;border:0;border-radius:13px;font-size:16px;box-sizing:border-box}
+button{width:100%;padding:14px;margin:7px 0;border:0;border-radius:13px;font-size:16px;font-weight:bold;background:#00e5a0}
+.user{background:white}
+#messages{height:45vh;overflow:auto;background:rgba(0,0,0,.3);border-radius:16px;padding:12px}
+.me{background:#00e5a0;color:#06281c;margin-left:auto}
+.them{background:white;color:#222}
+.me,.them{padding:10px;border-radius:16px;margin:7px 0;max-width:80%}
+#chatBox{display:none}
+</style></head><body>
+<div class="card">
+<h1>JONALINE</h1>
+<p id="msg">Loading...</p>
+<div id="unlockBox">
+<input id="email" type="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password">
+<button id="unlockBtn">Unlock Chat</button>
+</div>
+<div id="usersBox"></div>
+<div id="chatBox">
+<h3 id="chatTitle"></h3>
+<div id="messages"></div>
+<input id="text" placeholder="Type encrypted message...">
+<button id="sendBtn">Send</button>
+</div>
+</div>
+<script>
+function show(t){document.getElementById("msg").textContent=t;}
+window.onerror=function(m){show("Error: "+m);};
+var sb=supabase.createClient("https://hwtgkgebrysbkbdcxfze.supabase.co","sb_publishable_ypFtouBVKORogH3nokoLqQ__XUWetvz");
+var enc=new TextEncoder(); var dec=new TextDecoder();
+var me=null,myPrivate=null,other=null,sharedKey=null;
+function b64(buf){var s="";var a=new Uint8Array(buf);for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s);}
+function unb64(s){var bin=atob(s);var a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a;}
+async function deriveKey(secret,salt){
+ var base=await crypto.subtle.importKey("raw",enc.encode(secret),"PBKDF2",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:600000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+document.getElementById("unlockBtn").onclick=async function(){
+ try{
+  show("Unlocking...");
+  var email=document.getElementById("email").value.trim();
+  var password=document.getElementById("password").value;
+  var r=await sb.auth.signInWithPassword({email:email,password:password});
+  if(r.error)throw r.error; me=r.data.user;
+  var q=await sb.from("key_backups").select("*").eq("user_id",me.id).single();
+  if(q.error)throw q.error;
+  var parts=q.data.wrapped_private_key.split(".");
+  var wrapKey=await deriveKey(password,unb64(q.data.salt));
+  var raw=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(parts[0])},wrapKey,unb64(parts[1]));
+  myPrivate=await crypto.subtle.importKey("pkcs8",raw,{name:"ECDH",namedCurve:"P-256"},true,["deriveKey","deriveBits"]);
+  document.getElementById("unlockBox").style.display="none";
+  show("Unlocked. Choose a person:");
+  loadUsers();
+ }catch(e){show("Error: "+e.message);}
+};
+async function loadUsers(){
+ var q=await sb.from("profiles").select("*").neq("id",me.id);
+ if(q.error)return show("Error: "+q.error.message);
+ var box=document.getElementById("usersBox"); box.innerHTML="";
+ if(!q.data.length)box.innerHTML="<p>No other users yet. Create a second account on auth.html to test.</p>";
+ q.data.forEach(function(u){
+  var b=document.createElement("button"); b.className="user"; b.textContent="Chat with "+u.username;
+  b.onclick=function(){openChat(u);}; box.appendChild(b);
+ });
+}
+async function openChat(u){
+ other=u;
+ document.getElementById("chatBox").style.display="block";
+ document.getElementById("chatTitle").textContent="Chat: "+u.username;
+ var pub=await crypto.subtle.importKey("jwk",JSON.parse(u.public_key),{name:"ECDH",namedCurve:"P-256"},true,[]);
+ sharedKey=await crypto.subtle.deriveKey({name:"ECDH",public:pub},myPrivate,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+ loadMessages(); setInterval(loadMessages,3000);
+}
+async function loadMessages(){
+ if(!other)return;
+ var filter="and(sender_id.eq."+me.id+",recipient_id.eq."+other.id+"),and(sender_id.eq."+other.id+",recipient_id.eq."+me.id+")";
+ var q=await sb.from("messages").select("*").or(filter).order("created_at",{ascending:true});
+ if(q.error)return show("Error: "+q.error.message);
+ var box=document.getElementById("messages"); box.innerHTML="";
+ for(var i=0;i<q.data.length;i++){
+  var m=q.data[i]; var text="Cannot decrypt";
+  try{
+   var p=m.ciphertext.split(".");
+   var plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(p[0])},sharedKey,unb64(p[1]));
+   text=dec.decode(plain);
+  }catch(e){}
+  var d=document.createElement("div"); d.className=(m.sender_id===me.id?"me":"them"); d.textContent=text; box.appendChild(d);
+ }
+ box.scrollTop=box.scrollHeight;
+}
+document.getElementById("sendBtn").onclick=async function(){
+ var text=document.getElementById("text").value.trim(); if(!text||!other)return;
+ var iv=crypto.getRandomValues(new Uint8Array(12));
+ var cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},sharedKey,enc.encode(text));
+ var q=await sb.from("messages").insert({sender_id:me.id,recipient_id:other.id,ciphertext:b64(iv)+"."+b64(cipher)});
+ if(q.error)return show("Error: "+q.error.message);
+ document.getElementById("text").value=""; loadMessages();
+};
+show("Ready. Enter email and password.");
+</script></body></html>
