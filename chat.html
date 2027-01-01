@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JONALINE Chat</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(160deg,#12002e,#3b0066,#0077ff);color:white;min-height:100vh;padding:16px;box-sizing:border-box}
+.card{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:24px;padding:20px;max-width:520px;margin:auto}
+h1{text-align:center;letter-spacing:3px;margin:4px}
+input{width:100%;padding:14px;margin:7px 0;border:0;border-radius:13px;font-size:16px;box-sizing:border-box}
+button{width:100%;padding:14px;margin:7px 0;border:0;border-radius:13px;font-size:16px;font-weight:bold;background:#00e5a0;color:#06281c}
+.user{background:white;color:#2b0066;text-align:left}
+#messages{height:45vh;overflow:auto;background:rgba(0,0,0,.3);border-radius:16px;padding:12px;margin:10px 0}
+.me,.them{padding:10px 13px;border-radius:16px;margin:7px 0;max-width:80%;word-break:break-word}
+.me{background:#00e5a0;color:#06281c;margin-left:auto}
+.them{background:white;color:#222}
+#chatBox{display:none}
+</style></head><body>
+<div class="card">
+<h1>JONALINE</h1>
+<div id="unlockBox">
+<p>Unlock your encryption keys to chat 🔐</p>
+<input id="email" type="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password">
+<button onclick="unlock()">Unlock Chat</button>
+</div>
+<div id="usersBox"></div>
+<div id="chatBox">
+<h3 id="chatTitle"></h3>
+<div id="messages"></div>
+<input id="text" placeholder="Type encrypted message...">
+<button onclick="sendMsg()">Send 🔐</button>
+</div>
+<p id="msg"></p>
+</div>
+<script>
+const sb=supabase.createClient("https://hwtgkgebrysbkbdcxfze.supabase.co","sb_publishable_ypFtouBVKORogH3nokoLqQ__XUWetvz");
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let me=null,myPrivate=null,other=null,sharedKey=null,timer=null;
+const $=id=>document.getElementById(id);
+function show(t){$("msg").textContent=t;}
+
+async function deriveKey(secret,salt){
+ const base=await crypto.subtle.importKey("raw",enc.encode(secret),"PBKDF2",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:600000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function unlock(){
+ try{
+  show("Unlocking...");
+  const email=$("email").value.trim(),password=$("password").value;
+  const {data,error}=await sb.auth.signInWithPassword({email,password});
+  if(error)throw error; me=data.user;
+  const {data:backup,[STRIPPED] sb.from("key_backups").select("*").eq("user_id",me.id).single();
+  if(e2)throw e2;
+  const [iv,cipher]=backup.wrapped_private_key.split(".");
+  const wrapKey=await deriveKey(password,unb64(backup.salt));
+  const raw=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(iv)},wrapKey,unb64(cipher));
+  myPrivate=await crypto.subtle.importKey("pkcs8",raw,{name:"ECDH",namedCurve:"P-256"},true,["deriveKey","deriveBits"]);
+  $("unlockBox").style.display="none"; show("✅ Unlocked. Choose a person:");
+  loadUsers();
+ }catch(e){show("❌ "+e.message);}
+}
+async function loadUsers(){
+ const {data,error}=await sb.from("profiles").select("*").neq("id",me.id);
+ if(error)return show("❌ "+error.message);
+ $("usersBox").innerHTML=data.length?"":"<p>No other users yet. Create a second account on auth.html to test.</p>";
+ data.forEach(u=>{
+  const b=document.createElement("button"); b.className="user"; b.textContent="💬 "+u.username;
+  b.onclick=()=>openChat(u); $("usersBox").appendChild(b);
+ });
+}
+async function openChat(u){
+ other=u; $("chatBox").style.display="block"; $("chatTitle").textContent="🔐 "+u.username;
+ const pub=await crypto.subtle.importKey("jwk",JSON.parse(u.public_key),{name:"ECDH",namedCurve:"P-256"},true,[]);
+ sharedKey=await crypto.subtle.deriveKey({name:"ECDH",public:pub},myPrivate,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+ loadMessages(); clearInterval(timer); timer=setInterval(loadMessages,3000);
+}
+async function loadMessages(){
+ if(!other)return;
+ const {data,error}=await sb.from("messages").select("*")
+  .or(`and(sender_id.eq.${me.id},recipient_id.eq.${other.id}),and(sender_id.eq.${other.id},recipient_id.eq.${me.id})`)
+  .order("created_at",{ascending:true});
+ if(error)return show("❌ "+error.message);
+ $("messages").innerHTML="";
+ for(const m of data){
+  let text="🔒 Cannot decrypt";
+  try{
+   const [iv,cipher]=m.ciphertext.split(".");
+   const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(iv)},sharedKey,unb64(cipher));
+   text=dec.decode(plain);
+  }catch(e){}
+  const d=document.createElement("div"); d.className=m.sender_id===me.id?"me":"them"; d.textContent=text;
+  $("messages").appendChild(d);
+ }
+ $("messages").scrollTop=$("messages").scrollHeight;
+}
+async function sendMsg(){
+ const text=$("text").value.trim(); if(!text||!other)return;
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},sharedKey,enc.encode(text));
+ const {error}=await sb.from("messages").insert({sender_id:me.id,recipient_id:other.id,ciphertext:b64(iv)+"."+b64(cipher)});
+ if(error)return show("❌ "+error.message);
+ $("text").value=""; loadMessages();
+}
+</script></body></html>
