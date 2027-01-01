@@ -1,98 +1,76 @@
-<!DOCTYPE html><html><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>JONALINE Official</title><style>
+<!DOCTYPE html><html><head><meta charset=UTF-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>JONALINE</title><style>
 body{margin:0;font-family:Arial;background:#0b1035;color:#fff}
-body.kids{background:#7c2d12}body.teen{background:#4c1d95}body.elder{background:#111827;font-size:20px}
-.w{max-width:580px;margin:auto;padding:22px 16px 60px}
-h1{text-align:center;letter-spacing:8px}.c{text-align:center;opacity:.9}
-.card{background:#ffffff18;border-radius:20px;padding:18px;margin:15px 0}
-input,select,textarea{width:100%;padding:14px;margin:7px 0;border-radius:12px;border:0;font-size:16px;box-sizing:border-box}
-button{width:100%;padding:14px;margin:7px 0;border:0;border-radius:14px;background:#38bdf8;font-weight:bold}
-.alt{background:#fff}.gold{background:#facc15}.danger{background:#fb7185}
-.q{font-size:26px;text-align:center}.echo{border-top:1px solid #ffffff33;padding:14px 0}
-audio{width:100%}#timer{font-size:42px;text-align:center;font-weight:bold}
-.row{display:flex;gap:8px}.row button{flex:1}
-.plan{border:2px solid #ffffff33;border-radius:16px;padding:14px;margin:10px 0}
-.badge{background:#ffffff25;padding:6px 11px;border-radius:99px}
-#splash{text-align:center;padding-top:110px}.logo{font-size:70px}
-</style></head><body><div class="w">
-<div id="splash"><div class="logo">J</div><h1>JONALINE</h1>
-<p class="c">One question. One voice. One world, now.</p>
-<p class="c" id="detected1">Detecting your country...</p>
-<button onclick="show('auth')">Get Started</button>
-<button class="alt" onclick="guest()">Continue as Guest</button></div>
+.w{max-width:560px;margin:auto;padding:20px}
+h1{text-align:center;letter-spacing:7px}.c{text-align:center}
+.card{background:#ffffff20;border-radius:18px;padding:16px;margin:14px 0}
+input,textarea,select,button{width:100%;padding:13px;margin:6px 0;border:0;border-radius:12px;box-sizing:border-box;font-size:16px}
+button{background:#38bdf8;font-weight:bold}.alt{background:#fff}
+.q{font-size:25px;text-align:center}audio{width:100%}
+</style></head><body><div class=w>
+<div id=home><h1>JONALINE</h1>
+<p class=c>One question. One voice. One world, now.</p>
+<p class=c id=det>Detecting country...</p>
+<button onclick=enter()>Get Started</button>
+<button class=alt onclick=enter()>Continue as Guest</button></div>
 
-<div id="auth" style="display:none"><h1>JONALINE</h1><div class="card">
-<h3>Sign In</h3><input id="email" placeholder="Email">
-<input id="password" type="password" placeholder="Password">
-<button onclick="signIn()">Sign In</button>
-<button class="alt" onclick="show('signup')">Create Account</button></div></div>
+<div id=app style=display:none><h1>JONALINE</h1>
+<p class=c id=wel></p>
+<div class=card><p class=c>TODAY'S QUESTION</p>
+<p class=q id=ques></p>
+<button class=alt onclick=nextQ()>Another Question</button></div>
 
-<div id="signup" style="display:none"><h1>Join Jonaline</h1><div class="card">
-<input id="name" placeholder="Your first name">
-<input id="country" placeholder="Your country">
-<input id="city" placeholder="Your city">
-<select id="ageMode" onchange="setAge()">
-<option value="kids">Kids 6-12</option><option value="teen">Teens 13-17</option>
-<option value="adult" selected>Adults 18+</option><option value="elder">Elders 60+</option></select>
-<label><input type="checkbox" id="agree" style="width:auto"> I agree to Terms and Privacy</label>
-<button onclick="createAccount()">Create My Account</button></div></div>
+<div class=card><h3>Your Echo</h3>
+<select id=mood><option>Hopeful</option><option>Grateful</option><option>Healing</option></select>
+<button id=rec onclick=record()>Record Your Echo</button>
+<textarea id=txt placeholder="Or write your echo"></textarea>
+<button class=alt onclick=saveTxt()>Save Written Echo</button></div>
 
-<div id="app" style="display:none"><h1>JONALINE</h1>
-<p class="c" id="welcome"></p>
-<p class="c"><span class="badge" id="planBadge">Free Plan</span>
-<span class="badge" id="payBadge"></span></p>
+<div class=card><h3>Circle of Strangers</h3><div id=circle></div>
+<button onclick=circle()>Find New Circle</button></div>
 
-<div class="card"><p class="c">TODAY'S WORLD QUESTION</p>
-<p class="q" id="question"></p>
-<div class="row"><button class="alt" onclick="newQ()">Another</button>
-<button class="alt" onclick="speakQ()">Listen</button></div>
-<button onclick="breathe()">Breathe 10 Seconds</button><p class="c" id="breath"></p></div>
+<div class=card><h3>Your Echoes: <span id=total>0</span></h3><div id=list></div></div>
 
-<div class="card"><h3>Your Echo</h3>
-<select id="mood"><option>Hopeful</option><option>Grateful</option>
-<option>Healing</option><option>Proud</option><option>Peaceful</option></select>
-<div id="timer">60</div>
-<button id="recordBtn" onclick="toggleRecord()">Record Your Echo</button>
-<textarea id="textEcho" placeholder="Or write your echo"></textarea>
-<button class="alt" onclick="saveText()">Save Written Echo</button></div>
-
-<div class="card"><h3>Circle of Strangers</h3><div id="circle"></div>
-<button onclick="makeCircle()">Find New Circle</button></div>
-
-<div class="card"><h3>Your Echoes: <span id="total">0</span></h3><div id="echoes"></div></div>
-
-<div class="card"><h3>Jonaline Subscription</h3>
-<p class="c" id="detected2"></p>
-<div class="plan"><b>Free</b><p>1 echo daily, circle of 3</p>
-<button class="alt" onclick="payNow('Free',0)">Choose Free</button></div>
-<div class="plan" id="planPlus"></div>
-<div class="plan" id="planGold"></div>
-<div class="plan" id="planFamily"></div>
-<p class="c">Demo payment. Real: M-Pesa Daraja, Flutterwave, Stripe.</p></div>
-
-<div class="card"><h3>Settings</h3>
-<button class="alt" onclick="shareApp()">Share Jonaline</button>
-<button class="danger" onclick="show('splash')">Sign Out</button></div>
-<p class="c">No likes. No followers. Only: I felt that.</p></div></div>
+<div class=card><h3>Subscription</h3><p class=c id=det2></p><div id=plans></div>
+<p class=c>Demo payment. Real: M-Pesa, Flutterwave, Stripe.</p></div>
+<button class=alt onclick=share()>Share Jonaline</button>
+<p class=c>No likes. No followers. Only: I felt that.</p></div></div>
 
 <script>
-var bank={kids:["What made you smile today?","What is your superpower?"],
-teen:["What do adults misunderstand about you?","What song is your life right now?"],
-adult:["What sound reminds you of home?","What are you still healing from?","Who do you miss, and why?"],
-elder:["What wisdom should young people hear?","Tell us about your childhood home."]};
-var mode=localStorage.getItem("jage")||"adult",qs=bank[mode],qi=0;
-var people=[["Amina","Morocco"],["Kenji","Japan"],["Sofia","Brazil"],["Priya","India"],["Zuri","Tanzania"]];
-var echoes=[];try{echoes=JSON.parse(localStorage.getItem("jOfficial")||"[]")}catch(e){}
-var recorder=null,chunks=[],recording=false,seconds=60,timerInt=null;
-var payMap={KE:["Kenya","KES",199,499,799,"M-Pesa"],
-NG:["Nigeria","NGN",2500,6000,9500,"Paystack"],
-GH:["Ghana","GHS",25,60,95,"Mobile Money"],
-ZA:["South Africa","ZAR",39,99,159,"Card / EFT"],
-TZ:["Tanzania","TZS",4000,10000,16000,"M-Pesa"],
-UG:["Uganda","UGX",6000,15000,24000,"MTN Money"],
-IN:["India","INR",149,399,649,"UPI"],
-BR:["Brazil","BRL",9,24,39,"Pix"],
-GB:["United Kingdom","GBP",2,5,8,"Card"],
-US:["United States","USD",2,5,8,"Card / Google Pay"]};
-var det=["World","USD",2,5,8,"Card /
+var qs=["What sound reminds you of home?","What are you still healing from?","Who do you miss, and why?","What made you smile today?"],qi=0;
+var echoes=[];try{echoes=JSON.parse(localStorage.j||"[]")}catch(e){}
+var pay={KE:["Kenya","KES",199,499,"M-Pesa"],NG:["Nigeria","NGN",2500,6000,"Paystack"],GH:["Ghana","GHS",25,60,"Mobile Money"],ZA:["South Africa","ZAR",39,99,"Card"],IN:["India","INR",149,399,"UPI"],BR:["Brazil","BRL",9,24,"Pix"],GB:["UK","GBP",2,5,"Card"],US:["USA","USD",2,5,"Card"]};
+var d=["World","USD",2,5,"Card"];
+function el(i){return document.getElementById(i)}
+function apply(c){if(pay[c])d=pay[c];
+el("det").textContent=d[0]+" - Pay with "+d[4];
+el("det2").textContent=d[0]+" prices in "+d[1];
+el("wel").textContent="Welcome - "+d[0]+" - "+d[4];
+el("plans").innerHTML="<p><b>Free</b> - 1 echo daily</p><button class=alt onclick=payNow('Free',0)>Choose Free</button><p><b>Plus - "+d[1]+" "+d[2]+"/month</b></p><button onclick=payNow('Plus',"+d[2]+")>Pay with "+d[4]+"</button><p><b>Gold - "+d[1]+" "+d[3]+"/month</b></p><button onclick=payNow('Gold',"+d[3]+")>Pay with "+d[4]+"</button>"}
+function payNow(p,a){alert(p+" - "+d[0]+" - "+d[1]+" "+a+" - "+d[4])}
+var tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
+apply(tz.includes("Nairobi")?"KE":tz.includes("Lagos")?"NG":tz.includes("Accra")?"GH":tz.includes("Kolkata")?"IN":tz.includes("London")?"GB":"US");
+fetch("https://ipapi.co/json/").then(r=>r.json()).then(x=>apply(x.country_code)).catch(()=>{});
+function enter(){el("home").style.display="none";el("app").style.display="block";showQ();circle();render()}
+function showQ(){el("ques").textContent=qs[qi]}
+function nextQ(){qi=(qi+1)%qs.length;showQ()}
+var mr,ch=[],on=false;
+function record(){if(on){mr.stop();return}
+navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{
+mr=new MediaRecorder(s);ch=[];on=true;el("rec").textContent="Stop Recording";
+mr.ondataavailable=e=>ch.push(e.data);
+mr.onstop=()=>{on=false;el("rec").textContent="Record Your Echo";
+s.getTracks().forEach(t=>t.stop());var r=new FileReader();
+r.onload=()=>add(r.result,"");r.readAsDataURL(new Blob(ch))};
+mr.start()}).catch(()=>alert("Allow microphone"))}
+function saveTxt(){if(el("txt").value)add("",el("txt").value);el("txt").value=""}
+function add(a,t){echoes.unshift({c:d[0],m:el("mood").value,q:qs[qi],a:a,t:t,f:0});
+localStorage.j=JSON.stringify(echoes);render();alert("Echo saved")}
+function render(){el("total").textContent=echoes.length;
+el("list").innerHTML=echoes.map((e,i)=>"<hr><b>"+e.c+" - "+e.m+"</b><p>"+e.q+"</p>"+(e.a?"<audio controls src='"+e.a+"'></audio>":"")+(e.t?"<p>"+e.t+"</p>":"")+"<button onclick=felt("+i+")>I felt that ("+e.f+")</button>").join("")||"No echoes yet"}
+function felt(i){echoes[i].f++;localStorage.j=JSON.stringify(echoes);render()}
+function circle(){var p=[["Amina","Morocco"],["Kenji","Japan"],["Sofia","Brazil"],["Priya","India"]];
+el("circle").innerHTML=p.sort(()=>Math.random()-.5).slice(0,3).map(x=>"<p><b>"+x[0]+"</b> - "+x[1]+"</p>").join("")}
+function share(){if(navigator.share)navigator.share({title:"JONALINE",url:location.href});else alert(location.href)}
+</script></body></html>
