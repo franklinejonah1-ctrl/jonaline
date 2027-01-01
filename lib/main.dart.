@@ -1,0 +1,354 @@
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const SolveLoopApp());
+}
+
+const navy = Color(0xFF071426);
+const panel = Color(0xFF10243B);
+const cyan = Color(0xFF16D9F5);
+
+class SolveLoopApp extends StatelessWidget {
+  const SolveLoopApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'SolveLoop',
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: navy,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: cyan,
+          brightness: Brightness.dark,
+        ),
+        useMaterial3: true,
+      ),
+      home: const MainScreen(),
+    );
+  }
+}
+
+class MainScreen extends StatefulWidget {
+  const MainScreen({super.key});
+
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends State<MainScreen> {
+  int selectedIndex = 0;
+  final problemController = TextEditingController();
+  final List<String> problems = [];
+
+  @override
+  void dispose() {
+    problemController.dispose();
+    super.dispose();
+  }
+
+  void submitProblem() {
+    final problem = problemController.text.trim();
+
+    if (problem.isEmpty) return;
+
+    setState(() {
+      problems.insert(0, problem);
+      selectedIndex = 1;
+      problemController.clear();
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Problem added successfully!')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      homePage(),
+      solutionsPage(),
+      communityPage(),
+      profilePage(),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: navy,
+        title: const Row(
+          children: [
+            Icon(Icons.hub_rounded, color: cyan, size: 29),
+            SizedBox(width: 9),
+            Text(
+              'SolveLoop',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            onPressed: () {},
+            icon: const Icon(Icons.notifications_outlined),
+          ),
+        ],
+      ),
+      body: SafeArea(child: pages[selectedIndex]),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: panel,
+        selectedIndex: selectedIndex,
+        indicatorColor: cyan.withValues(alpha: 0.18),
+        onDestinationSelected: (index) {
+          setState(() => selectedIndex = index);
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home, color: cyan),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.lightbulb_outline),
+            label: 'Solutions',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.people_outline),
+            label: 'Community',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            label: 'Profile',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget homePage() {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const SizedBox(height: 12),
+        const Text(
+          'WELCOME TO SOLVELOOP',
+          style: TextStyle(
+            color: cyan,
+            letterSpacing: 2,
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          'Every problem deserves\n a solution.',
+          style: TextStyle(
+            fontSize: 31,
+            fontWeight: FontWeight.bold,
+            height: 1.25,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Think clearly. Find answers. Move forward.',
+          style: TextStyle(color: Colors.white.withValues(alpha: 0.65)),
+        ),
+        const SizedBox(height: 28),
+        const Text(
+          'What problem can we help you solve?',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 13),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: panel,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: cyan.withValues(alpha: 0.25)),
+          ),
+          child: Column(
+            children: [
+              TextField(
+                controller: problemController,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  hintText: 'Describe your problem here...',
+                  border: InputBorder.none,
+                ),
+              ),
+              const Divider(color: Colors.white12),
+              Row(
+                children: [
+                  const Icon(Icons.image_outlined, color: cyan),
+                  const SizedBox(width: 8),
+                  const Text('Text problem'),
+                  const Spacer(),
+                  FilledButton.icon(
+                    onPressed: submitProblem,
+                    icon: const Icon(Icons.arrow_forward),
+                    label: const Text('Submit'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: cyan,
+                      foregroundColor: navy,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 28),
+        const Text(
+          'Explore SolveLoop',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 14),
+        featureCard(
+          Icons.psychology_outlined,
+          'Smart Problem Solver',
+          'Explore possible solutions to everyday challenges.',
+        ),
+        featureCard(
+          Icons.people_outline,
+          'Community Assistance',
+          'Connect with people who can share helpful ideas.',
+        ),
+        featureCard(
+          Icons.menu_book_outlined,
+          'Knowledge Hub',
+          'Discover useful knowledge and learning resources.',
+        ),
+        featureCard(
+          Icons.track_changes_outlined,
+          'Solution Tracker',
+          'Keep track of problems and their progress.',
+        ),
+      ],
+    );
+  }
+
+  Widget featureCard(IconData icon, String title, String description) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: panel,
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: cyan, size: 28),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 5),
+                Text(
+                  description,
+                  style: const TextStyle(color: Colors.white60, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget solutionsPage() {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text(
+          'Your Problems',
+          style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Problems you have submitted appear here.',
+          style: TextStyle(color: Colors.white60),
+        ),
+        const SizedBox(height: 20),
+        if (problems.isEmpty)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.only(top: 70),
+              child: Column(
+                children: [
+                  Icon(Icons.lightbulb_outline, size: 55, color: cyan),
+                  SizedBox(height: 12),
+                  Text('No problems submitted yet.'),
+                ],
+              ),
+            ),
+          )
+        else
+          ...problems.map(
+            (problem) => Card(
+              color: panel,
+              child: ListTile(
+                leading: const Icon(Icons.lightbulb, color: cyan),
+                title: Text(problem),
+                subtitle: const Text('Awaiting a solution'),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget communityPage() {
+    return const Center(
+      child: Padding(
+        padding: EdgeInsets.all(25),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.groups_outlined, size: 65, color: cyan),
+            SizedBox(height: 18),
+            Text(
+              'Solve Together',
+              style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
+            ),
+            SizedBox(height: 10),
+            Text(
+              'Community discussions and collaboration will be added in a future development stage.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white60),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget profilePage() {
+    return const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            radius: 40,
+            backgroundColor: panel,
+            child: Icon(Icons.person, size: 42, color: cyan),
+          ),
+          SizedBox(height: 15),
+          Text(
+            'Your SolveLoop Profile',
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Account features coming in a future update.',
+            style: TextStyle(color: Colors.white60),
+          ),
+        ],
+      ),
+    );
+  }
+}
