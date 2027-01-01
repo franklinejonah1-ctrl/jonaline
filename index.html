@@ -22,6 +22,7 @@ button{background:#38bdf8;font-weight:bold}.alt{background:#fff}
 <button class=alt onclick=nextQ()>Another Question</button></div>
 
 <div class=card><h3>Your Echo</h3>
+<input id=name placeholder="Your name (optional)">
 <select id=mood><option>Hopeful</option><option>Grateful</option><option>Healing</option></select>
 <button id=rec onclick=record()>Record Your Echo</button>
 <textarea id=txt placeholder="Or write your echo"></textarea>
@@ -30,19 +31,26 @@ button{background:#38bdf8;font-weight:bold}.alt{background:#fff}
 <div class=card><h3>Circle of Strangers</h3><div id=circle></div>
 <button onclick=circle()>Find New Circle</button></div>
 
-<div class=card><h3>Your Echoes: <span id=total>0</span></h3><div id=list></div></div>
+<div class=card><h3>World Echoes: <span id=total>0</span></h3>
+<button class=alt onclick=loadEchoes()>Refresh World Echoes</button>
+<div id=list>Loading...</div></div>
 
 <div class=card><h3>Subscription</h3><p class=c id=det2></p><div id=plans></div>
 <p class=c>Demo payment. Real: M-Pesa, Flutterwave, Stripe.</p></div>
 <button class=alt onclick=share()>Share Jonaline</button>
 <p class=c>No likes. No followers. Only: I felt that.</p></div></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-var qs=["What sound reminds you of home?","What are you still healing from?","Who do you miss, and why?","What made you smile today?"],qi=0;
-var echoes=[];try{echoes=JSON.parse(localStorage.j||"[]")}catch(e){}
+const db=supabase.createClient(
+'https://hwtgkgebrysbkbdcxfze.supabase.co',
+'sb_publishable_ypFtouBVKORogH3nokoLqQ__XUWetvz');
+
+var qs=["What sound reminds you of home?","What are you still healing from?","Who do you miss, and why?","What made you smile today?"],qi=0,echoes=[];
 var pay={KE:["Kenya","KES",199,499,"M-Pesa"],NG:["Nigeria","NGN",2500,6000,"Paystack"],GH:["Ghana","GHS",25,60,"Mobile Money"],ZA:["South Africa","ZAR",39,99,"Card"],IN:["India","INR",149,399,"UPI"],BR:["Brazil","BRL",9,24,"Pix"],GB:["UK","GBP",2,5,"Card"],US:["USA","USD",2,5,"Card"]};
 var d=["World","USD",2,5,"Card"];
 function el(i){return document.getElementById(i)}
+function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function apply(c){if(pay[c])d=pay[c];
 el("det").textContent=d[0]+" - Pay with "+d[4];
 el("det2").textContent=d[0]+" prices in "+d[1];
@@ -52,9 +60,11 @@ function payNow(p,a){alert(p+" - "+d[0]+" - "+d[1]+" "+a+" - "+d[4])}
 var tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
 apply(tz.includes("Nairobi")?"KE":tz.includes("Lagos")?"NG":tz.includes("Accra")?"GH":tz.includes("Kolkata")?"IN":tz.includes("London")?"GB":"US");
 fetch("https://ipapi.co/json/").then(r=>r.json()).then(x=>apply(x.country_code)).catch(()=>{});
-function enter(){el("home").style.display="none";el("app").style.display="block";showQ();circle();render()}
+
+function enter(){el("home").style.display="none";el("app").style.display="block";showQ();circle();loadEchoes()}
 function showQ(){el("ques").textContent=qs[qi]}
 function nextQ(){qi=(qi+1)%qs.length;showQ()}
+
 var mr,ch=[],on=false;
 function record(){if(on){mr.stop();return}
 navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{
@@ -64,12 +74,33 @@ mr.onstop=()=>{on=false;el("rec").textContent="Record Your Echo";
 s.getTracks().forEach(t=>t.stop());var r=new FileReader();
 r.onload=()=>add(r.result,"");r.readAsDataURL(new Blob(ch))};
 mr.start()}).catch(()=>alert("Allow microphone"))}
-function saveTxt(){if(el("txt").value)add("",el("txt").value);el("txt").value=""}
-function add(a,t){echoes.unshift({c:d[0],m:el("mood").value,q:qs[qi],a:a,t:t,f:0});
-localStorage.j=JSON.stringify(echoes);render();alert("Echo saved")}
+
+function saveTxt(){if(el("txt").value.trim())add("",el("txt").value.trim());el("txt").value=""}
+
+async function add(media,body){
+var row={name:el("name").value.trim()||"Guest",country:d[0],mood:el("mood").value,question:qs[qi],body:body,media:media,felt:0};
+var r=await db.from("echoes").insert(row);
+if(r.error){alert("Not saved: "+r.error.message);return}
+alert("Echo saved to the world 🌍");loadEchoes()}
+
+async function loadEchoes(){
+el("list").innerHTML="Loading world echoes...";
+var r=await db.from("echoes").select("*").order("id",{ascending:false}).limit(50);
+if(r.error){el("list").innerHTML="Error: "+esc(r.error.message);return}
+echoes=r.data||[];render()}
+
 function render(){el("total").textContent=echoes.length;
-el("list").innerHTML=echoes.map((e,i)=>"<hr><b>"+e.c+" - "+e.m+"</b><p>"+e.q+"</p>"+(e.a?"<audio controls src='"+e.a+"'></audio>":"")+(e.t?"<p>"+e.t+"</p>":"")+"<button onclick=felt("+i+")>I felt that ("+e.f+")</button>").join("")||"No echoes yet"}
-function felt(i){echoes[i].f++;localStorage.j=JSON.stringify(echoes);render()}
+el("list").innerHTML=echoes.map(function(e,i){
+return "<hr><b>"+esc(e.name||"Guest")+" - "+esc(e.country)+" - "+esc(e.mood)+"</b><p>"+esc(e.question)+"</p>"+
+(e.media?"<audio controls src='"+e.media+"'></audio>":"")+
+(e.body?"<p>"+esc(e.body)+"</p>":"")+
+"<button onclick=felt("+i+")>I felt that ("+(e.felt||0)+")</button>"}).join("")||"No echoes yet. Be first."}
+
+async function felt(i){var e=echoes[i];
+var r=await db.from("echoes").update({felt:(e.felt||0)+1}).eq("id",e.id);
+if(r.error){alert(r.error.message);return}
+e.felt=(e.felt||0)+1;render()}
+
 function circle(){var p=[["Amina","Morocco"],["Kenji","Japan"],["Sofia","Brazil"],["Priya","India"]];
 el("circle").innerHTML=p.sort(()=>Math.random()-.5).slice(0,3).map(x=>"<p><b>"+x[0]+"</b> - "+x[1]+"</p>").join("")}
 function share(){if(navigator.share)navigator.share({title:"JONALINE",url:location.href});else alert(location.href)}
